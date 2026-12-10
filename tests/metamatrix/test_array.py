@@ -241,7 +241,7 @@ def test_clogL_decenter_extsignal_equal_coefficients(psrs, build):
 
 
 # ============================================================================
-# HD global GP: Kronecker Phi (signals.makeglobalgp_fourier) and the
+# HD global GP: Kronecker Phi (multipulsar_gp.makeglobalgp_fourier) and the
 # sampled-coefficient prior (metamath.CompoundGP._build_mixed_logprior).
 #
 # For a constant scalar ORF Gamma and spectrum S, Phi = Gamma (x) S (pulsar-major,

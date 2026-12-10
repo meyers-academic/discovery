@@ -270,7 +270,7 @@ matrix variant families collapse to one class each.
 | `NoiseMatrixSM_{novar,var}` | `NoiseMatrixSM` | indexed Sherman–Morrison |
 | `VectorNoiseMatrix{1D,2D,12D}_var` | `NoiseMatrix1D/2D/12D` | "vector" distinction dissolved |
 | `CompoundGP`, `VectorCompoundGP` | `CompoundGP` | + mixed-Φ marginalised path (new) |
-| `CompoundGlobalGP` (in `matrix.py`) | `signals.CompoundGlobalGP` | relocated, backend-agnostic |
+| `CompoundGlobalGP` (in `matrix.py`) | `multipulsar_gp.CompoundGlobalGP` | relocated, backend-agnostic |
 | `CompoundDelay` | `CompoundDelay` | unchanged contract |
 
 The factory's name→class map is the canonical encoding of this table:
@@ -289,7 +289,7 @@ The factory's name→class map is the canonical encoding of this table:
   gated to the vector/decentered path; a mixed but *marginalised* compound builds
   a real combined dense Φ (block-diagonal, 1D blocks promoted to dense).
 - **`CompoundGlobalGP` relocated** out of `matrix.py` to a backend-agnostic
-  `signals.CompoundGlobalGP` (factory + markers), so a list of global GPs
+  `multipulsar_gp.CompoundGlobalGP` (factory + markers), so a list of global GPs
   (e.g. HD + monopole) works under both paths.
 - **ExtSignal / continuous wave.** `ExtSignal` (in `utils.py`) carries a
   deterministic signal on its own higher-frequency Fourier basis;

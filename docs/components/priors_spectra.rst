@@ -175,8 +175,8 @@ then uses time-interpolated basis functions to construct the GP efficiently.
 For details, see `Crisostomi et al. (2025) <https://arxiv.org/abs/2506.13866>`_.
 
 See :func:`~discovery.signals.makegp_fftcov`,
-:func:`~discovery.signals.makecommongp_fftcov`, and
-:func:`~discovery.signals.makeglobalgp_fftcov`.
+:func:`~discovery.multipulsar_gp.makecommongp_fftcov`, and
+:func:`~discovery.multipulsar_gp.makeglobalgp_fftcov`.
 
 Custom Priors
 -------------

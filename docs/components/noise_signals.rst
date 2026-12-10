@@ -129,7 +129,7 @@ Create correlated GPs for multiple pulsars:
                                        components=14, T=Tspan,
                                        name='mono')
 
-The ``orf`` parameter specifies the overlap reduction function (see :doc:`orf`).
+The ``orfs`` parameter specifies the overlap reduction function (see :doc:`orf`).
 
 For composite processes (e.g., HD + monopole):
 
@@ -166,15 +166,17 @@ A parameter-dependent ORF is evaluated on every likelihood call, vectorized over
 pulsar pairs with ``jax.vmap``. It must therefore be JAX-traceable (no Python
 ``if`` on the positions; write the pulsar term with ``jnp.where``) and symmetric
 in its two positions. To keep a hyperparameter fixed, close over it instead of
-making it an argument. A ``typing.Sequence`` argument gets the usual ``(n)``
-suffix, with the length declared by the ORF as ``orf.sizes = {'arg': n}``.
+making it an argument. A ``typing.Sequence`` argument gets the usual ``(size)``
+suffix, with the length declared by the ORF as ``orf.sizes = {'arg': size}``.
 
 An ORF may also return a vector per pulsar pair (a pixel or spherical-harmonic
-basis). The spectrum then returns one column per basis element, shape
-``(2 * components, nbasis)``, and the covariance is their contraction over the
-basis. ``ArrayLikelihood.cglogL`` supports only a single constant scalar ORF.
+basis) of length ``n_orf_basis``, the number of ORF basis elements (e.g. sky
+pixels). The spectrum then returns one column per basis element, shape
+``(n_mode, n_orf_basis)``, where ``n_mode = 2 * components`` is the number of
+Fourier basis columns per pulsar (a sine and a cosine per frequency), and the
+covariance is their contraction over the basis. ``ArrayLikelihood.cglogL`` supports only a single constant scalar ORF.
 
-See :func:`~discovery.signals.makegp_fourier_global`.
+See :func:`~discovery.multipulsar_gp.makegp_fourier_global`.
 
 Common GPs (Batched)
 ~~~~~~~~~~~~~~~~~~~~
@@ -190,7 +192,7 @@ For ``ArrayLikelihood``, create vectorized GPs:
 This is similar to ``makegp_fourier`` but operates on a list of pulsars and
 enables batched operations for GPU acceleration.
 
-See :func:`~discovery.signals.makecommongp_fourier`.
+See :func:`~discovery.multipulsar_gp.makecommongp_fourier`.
 
 Timing Model
 ~~~~~~~~~~~~

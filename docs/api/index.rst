@@ -9,6 +9,7 @@ Complete API documentation auto-generated from source code.
    :maxdepth: 2
 
    signals
+   multipulsar_gp
    measurement_noise
    matrix
    pulsar

@@ -176,7 +176,7 @@ pixels). The spectrum then returns one column per basis element, shape
 Fourier basis columns per pulsar (a sine and a cosine per frequency), and the
 covariance is their contraction over the basis. ``ArrayLikelihood.cglogL`` supports only a single constant scalar ORF.
 
-See :func:`~discovery.signals.makegp_fourier_global`.
+See :func:`~discovery.multipulsar_gp.makegp_fourier_global`.
 
 Common GPs (Batched)
 ~~~~~~~~~~~~~~~~~~~~
@@ -192,7 +192,7 @@ For ``ArrayLikelihood``, create vectorized GPs:
 This is similar to ``makegp_fourier`` but operates on a list of pulsars and
 enables batched operations for GPU acceleration.
 
-See :func:`~discovery.signals.makecommongp_fourier`.
+See :func:`~discovery.multipulsar_gp.makecommongp_fourier`.
 
 Timing Model
 ~~~~~~~~~~~~

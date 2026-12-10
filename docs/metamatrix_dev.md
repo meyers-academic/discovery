@@ -194,7 +194,7 @@ Graph folding dissolves const/var and most 1D/2D/vector splits:
 | `NoiseMatrixSM_{novar,var}` | `NoiseMatrixSM` | indexed SM |
 | `VectorNoiseMatrix{1D,12D}_var` | `NoiseMatrix1D/12D` | vector distinction dissolved |
 | `CompoundGP`, `VectorCompoundGP` | `CompoundGP` | mixed-Φ marginal path supported |
-| `matrix.CompoundGlobalGP` | `signals.CompoundGlobalGP` | backend-agnostic |
+| `matrix.CompoundGlobalGP` | `multipulsar_gp.CompoundGlobalGP` | backend-agnostic |
 | `CompoundDelay` | `CompoundDelay` | same contract |
 
 Canonical name→class map: `_kernels._METAMATH`. Names not in the map fall

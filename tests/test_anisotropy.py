@@ -980,7 +980,7 @@ class TestFourierGlobalGPRoutes:
         # an ORF evaluated over pulsar pairs is always square, so the non-square branch is
         # reached only by calling the check directly
         with pytest.raises(ValueError, match=r'must give \(n_psr, n_psr\)'):
-            ds.signals._fourier_gp_check_shapes(jnp.ones((len(psrs), len(psrs) - 1)), jnp.ones(NMODE), NMODE)
+            ds.multipulsar_gp._fourier_gp_check_shapes(jnp.ones((len(psrs), len(psrs) - 1)), jnp.ones(NMODE), NMODE)
 
         def four_axis_orf(pos1, pos2, alpha):
             return alpha * jnp.ones((2, 2)) * jnp.dot(pos1, pos2)

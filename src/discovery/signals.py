@@ -170,7 +170,12 @@ def makegp_ecorr(psr, noisedict={}, enterprise=False, scale=1.0, selection=selec
 
 def makegp_improper(psr, fmat, constant=1.0e40, name='improperGP', variable=False, project=False):
     """Flat-prior GP on basis ``fmat``. ``project=True`` marginalizes it by projection
-    (float32-safe); unrelated to ``project`` in :func:`makegp_improper_varF`."""
+    (float32-safe); unrelated to ``project`` in :func:`makegp_improper_varF`.
+    Projection needs ``variable=False`` and ``kernels='metamath'``."""
+    if variable and project:
+        raise NotImplementedError(
+            "project=True requires variable=False: only a constant basis is projected out.")
+
     if variable:
         phi = utils.jnparray(constant * np.ones(fmat.shape[1]))
 
@@ -1943,7 +1948,7 @@ _KAPPA      = 0.1  # fixed transition smoothness of the broken power-law model f
 
 # single power laws
 
-def make_powerlaw(*, gamma=None, scale=1.0, low_clip=-18.0, high_clip=-9.0):
+def make_powerlaw(*, gamma=None, scale=1.0, low_clip=-_math.inf, high_clip=_math.inf):
     r"""Power-law PSD factory.
 
     Returns a function evaluating
@@ -1952,8 +1957,8 @@ def make_powerlaw(*, gamma=None, scale=1.0, low_clip=-18.0, high_clip=-9.0):
 
         \Phi(f) = \frac{A^2}{12\pi^2}\, f_{\rm yr}^{\gamma-3}\, f^{-\gamma}\, \Delta f
 
-    where :math:`A = 10^{\log_{10}A}`.  Evaluated in log-space; output
-    clipped to :math:`[10^{\rm low\_clip},\, 10^{\rm high\_clip}]` s\ :sup:`2`.
+    where :math:`A = 10^{\log_{10}A}`.  Evaluated in log-space.  Output is
+    unclipped unless a finite ``low_clip`` or ``high_clip`` is given.
 
     Parameters
     ----------
@@ -1963,9 +1968,9 @@ def make_powerlaw(*, gamma=None, scale=1.0, low_clip=-18.0, high_clip=-9.0):
     scale : float
         Multiplies :math:`\Phi` by ``scale**2``.
     low_clip : float
-        Log10 floor of output in s\ :sup:`2` (default -18).
+        Optional log10 floor.  Default ``-inf`` (no floor).
     high_clip : float
-        Log10 ceiling of output in s\ :sup:`2` (default -9).
+        Optional log10 ceiling.  Default ``inf`` (no ceiling).
 
     Returns
     -------
@@ -2001,7 +2006,7 @@ def powerlaw_cutoff(f, df, log10_A, gamma, Nfreq_cutoff, *, tau=1.0):
     return powerlaw(f, df, log10_A, gamma) * gate + 1e-30 # regularization (power, s^2)
 
 
-def make_brokenpowerlaw(*, gamma=None, scale=1.0, low_clip=-18.0, high_clip=-9.0):
+def make_brokenpowerlaw(*, gamma=None, scale=1.0, low_clip=-_math.inf, high_clip=_math.inf):
     r"""Broken power-law PSD factory.
 
     Returns a function evaluating
@@ -2014,7 +2019,7 @@ def make_brokenpowerlaw(*, gamma=None, scale=1.0, low_clip=-18.0, high_clip=-9.0
 
     where :math:`f_b = 10^{\log_{10}f_b}` and :math:`\kappa = 0.1`.
     The broken factor is computed via ``logaddexp`` to avoid float32 overflow.
-    Output clipped to :math:`[10^{\rm low\_clip},\, 10^{\rm high\_clip}]` s\ :sup:`2`.
+    Output is unclipped unless a finite ``low_clip`` or ``high_clip`` is given.
 
     Parameters
     ----------
@@ -2023,9 +2028,9 @@ def make_brokenpowerlaw(*, gamma=None, scale=1.0, low_clip=-18.0, high_clip=-9.0
     scale : float
         Multiplies :math:`\Phi` by ``scale**2``.
     low_clip : float
-        Log10 floor in s\ :sup:`2` (default -18).
+        Optional log10 floor.  Default ``-inf`` (no floor).
     high_clip : float
-        Log10 ceiling in s\ :sup:`2` (default -9).
+        Optional log10 ceiling.  Default ``inf`` (no ceiling).
 
     Returns
     -------
@@ -2058,7 +2063,7 @@ def make_brokenpowerlaw(*, gamma=None, scale=1.0, low_clip=-18.0, high_clip=-9.0
 brokenpowerlaw = make_brokenpowerlaw()
 
 
-def make_freespectrum(*, scale=1.0, low_clip=-18.0, high_clip=-9.0):
+def make_freespectrum(*, scale=1.0, low_clip=-_math.inf, high_clip=_math.inf):
     r"""Free-spectrum PSD factory.
 
     Returns a function evaluating
@@ -2067,17 +2072,17 @@ def make_freespectrum(*, scale=1.0, low_clip=-18.0, high_clip=-9.0):
 
         \Phi_i = 10^{2\rho_i}
 
-    repeated for sine/cosine pairs.  Output clipped to
-    :math:`[10^{\rm low\_clip},\, 10^{\rm high\_clip}]` s\ :sup:`2`.
+    repeated for sine/cosine pairs.  Output is unclipped unless
+    a finite ``low_clip`` or ``high_clip`` is given.
 
     Parameters
     ----------
     scale : float
         Multiplies :math:`\Phi` by ``scale**2``.
     low_clip : float
-        Log10 floor in s\ :sup:`2` (default -18).
+        Optional log10 floor.  Default ``-inf`` (no floor).
     high_clip : float
-        Log10 ceiling in s\ :sup:`2` (default -9).
+        Optional log10 ceiling.  Default ``inf`` (no ceiling).
 
     Returns
     -------
@@ -2226,7 +2231,7 @@ def make_combined_crn(components, irn_psd, crn_psd, crn_prefix: typing.Optional[
 
 # combined red_noise + crn
 
-def makepowerlaw_crn(components, crn_gamma='variable', *, scale=1.0, low_clip=-18.0, high_clip=-9.0):
+def makepowerlaw_crn(components, crn_gamma='variable', *, scale=1.0, low_clip=-_math.inf, high_clip=_math.inf):
     r"""Combined IRN + CRN power-law PSD factory.
 
     Returns a function evaluating
@@ -2250,9 +2255,9 @@ def makepowerlaw_crn(components, crn_gamma='variable', *, scale=1.0, low_clip=-1
     scale : float
         Multiplies :math:`\Phi` by ``scale**2`` for both components.
     low_clip : float
-        Log10 floor in s\ :sup:`2` (default -18).
+        Optional log10 floor.  Default ``-inf`` (no floor).
     high_clip : float
-        Log10 ceiling in s\ :sup:`2` (default -9).
+        Optional log10 ceiling.  Default ``inf`` (no ceiling).
 
     Returns
     -------
@@ -2283,7 +2288,7 @@ def makepowerlaw_crn(components, crn_gamma='variable', *, scale=1.0, low_clip=-1
         return diagonal_fourier_covariance(powerlaw_crn)
 
 
-def make_powerlaw_brokencrn(*, scale=1.0, low_clip=-18.0, high_clip=-9.0):
+def make_powerlaw_brokencrn(*, scale=1.0, low_clip=-_math.inf, high_clip=_math.inf):
     r"""IRN power-law + CRN broken power-law PSD factory.
 
     Returns a function evaluating
@@ -2293,16 +2298,17 @@ def make_powerlaw_brokencrn(*, scale=1.0, low_clip=-18.0, high_clip=-9.0):
         \Phi(f) = \Phi_{\rm pl}(f;\, A, \gamma)
                   + \Phi_{\rm bpl}(f;\, A_{\rm crn}, \gamma_{\rm crn}, f_{b,{\rm crn}})
 
-    Clip applied per-component before summing.
+    An optional clip is applied per-component before summing.  The default
+    bounds are infinite.
 
     Parameters
     ----------
     scale : float
         Multiplies :math:`\Phi` by ``scale**2`` for both components.
     low_clip : float
-        Log10 floor in s\ :sup:`2` (default -18).
+        Optional log10 floor.  Default ``-inf`` (no floor).
     high_clip : float
-        Log10 ceiling in s\ :sup:`2` (default -9).
+        Optional log10 ceiling.  Default ``inf`` (no ceiling).
 
     Returns
     -------
@@ -2327,7 +2333,7 @@ def make_powerlaw_brokencrn(*, scale=1.0, low_clip=-18.0, high_clip=-9.0):
 powerlaw_brokencrn = make_powerlaw_brokencrn()
 
 
-def make_brokenpowerlaw_brokencrn(*, scale=1.0, low_clip=-18.0, high_clip=-9.0):
+def make_brokenpowerlaw_brokencrn(*, scale=1.0, low_clip=-_math.inf, high_clip=_math.inf):
     r"""IRN broken power-law + CRN broken power-law PSD factory.
 
     Returns a function evaluating
@@ -2337,16 +2343,17 @@ def make_brokenpowerlaw_brokencrn(*, scale=1.0, low_clip=-18.0, high_clip=-9.0):
         \Phi(f) = \Phi_{\rm bpl}(f;\, A, \gamma, f_b)
                   + \Phi_{\rm bpl}(f;\, A_{\rm crn}, \gamma_{\rm crn}, f_{b,{\rm crn}})
 
-    Clip applied per-component before summing.
+    An optional clip is applied per-component before summing.  The default
+    bounds are infinite.
 
     Parameters
     ----------
     scale : float
         Multiplies :math:`\Phi` by ``scale**2`` for both components.
     low_clip : float
-        Log10 floor in s\ :sup:`2` (default -18).
+        Optional log10 floor.  Default ``-inf`` (no floor).
     high_clip : float
-        Log10 ceiling in s\ :sup:`2` (default -9).
+        Optional log10 ceiling.  Default ``inf`` (no ceiling).
 
     Returns
     -------
@@ -2374,7 +2381,7 @@ def make_brokenpowerlaw_brokencrn(*, scale=1.0, low_clip=-18.0, high_clip=-9.0):
 brokenpowerlaw_brokencrn = make_brokenpowerlaw_brokencrn()
 
 
-def makefreespectrum_crn(components, *, scale=1.0, low_clip=-18.0, high_clip=-9.0):
+def makefreespectrum_crn(components, *, scale=1.0, low_clip=-_math.inf, high_clip=_math.inf):
     r"""Combined IRN + CRN free-spectrum PSD factory.
 
     Returns a function evaluating
@@ -2393,9 +2400,9 @@ def makefreespectrum_crn(components, *, scale=1.0, low_clip=-18.0, high_clip=-9.
     scale : float
         Multiplies :math:`\Phi` by ``scale**2`` for both components.
     low_clip : float
-        Log10 floor in s\ :sup:`2` (default -18).
+        Optional log10 floor.  Default ``-inf`` (no floor).
     high_clip : float
-        Log10 ceiling in s\ :sup:`2` (default -9).
+        Optional log10 ceiling.  Default ``inf`` (no ceiling).
 
     Returns
     -------

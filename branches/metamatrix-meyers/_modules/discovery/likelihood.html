@@ -649,6 +649,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">metamatrix</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">metamath</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">summary</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">utils</span>
 
 <span class="c1"># import jax</span>
 
@@ -697,6 +698,20 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_logl_outside_trace</span><span class="p">(</span><span class="n">method</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Build a logL closure outside any active JAX trace.</span>
+
+<span class="sd">    The legacy precompute (and, on the metamath path, constant folding) runs</span>
+<span class="sd">    on first access. Under ``jax.jit`` those values would be tracers cached</span>
+<span class="sd">    in the closure.</span>
+<span class="sd">    """</span>
+    <span class="nd">@functools</span><span class="o">.</span><span class="n">wraps</span><span class="p">(</span><span class="n">method</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">wrapped</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">with</span> <span class="n">jax</span><span class="o">.</span><span class="n">ensure_compile_time_eval</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">method</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">wrapped</span>
+
+
 <div class="viewcode-block" id="PulsarLikelihood">
 <a class="viewcode-back" href="../../api/likelihood.html#discovery.likelihood.PulsarLikelihood">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">PulsarLikelihood</span><span class="p">(</span><span class="n">summary</span><span class="o">.</span><span class="n">SummaryMixin</span><span class="p">):</span>
@@ -726,6 +741,10 @@
             <span class="n">y</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">]</span>
 
         <span class="n">noise</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">noise</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">y</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">gp</span><span class="p">,</span> <span class="s1">'project'</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="k">for</span> <span class="n">gp</span> <span class="ow">in</span> <span class="n">cgps</span> <span class="o">+</span> <span class="n">vgps</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+                <span class="s2">"project=True (timing-model projection) needs discovery.config(kernels='metamath')."</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">cgps</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">cgps</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">concat</span><span class="p">:</span>
@@ -862,6 +881,7 @@
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">N</span><span class="o">.</span><span class="n">make_kernelproduct_gpcomponent</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">y</span><span class="p">)</span>
 
     <span class="nd">@functools</span><span class="o">.</span><span class="n">cached_property</span>
+    <span class="nd">@_logl_outside_trace</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">logL</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">ffunc</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">N</span><span class="o">.</span><span class="n">make_kernelproduct</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">y</span><span class="p">))</span>
 
@@ -977,6 +997,7 @@
         <span class="k">return</span> <span class="n">sampler</span>
 
     <span class="nd">@functools</span><span class="o">.</span><span class="n">cached_property</span>
+    <span class="nd">@_logl_outside_trace</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">logL</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">logls</span> <span class="o">=</span> <span class="p">[</span><span class="n">psl</span><span class="o">.</span><span class="n">logL</span> <span class="k">for</span> <span class="n">psl</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">psls</span><span class="p">]</span>
@@ -992,7 +1013,8 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="o">.</span><span class="n">Phi</span><span class="p">,</span> <span class="n">metamath</span><span class="o">.</span><span class="n">NoiseMatrix</span><span class="p">):</span>
                 <span class="n">Ns</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ys</span> <span class="o">=</span> <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="p">[(</span><span class="n">psl</span><span class="o">.</span><span class="n">N</span><span class="p">,</span> <span class="n">psl</span><span class="o">.</span><span class="n">y</span><span class="p">)</span> <span class="k">for</span> <span class="n">psl</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">psls</span><span class="p">])</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="o">.</span><span class="n">Phi</span><span class="o">.</span><span class="n">inv</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="p">,</span> <span class="s1">'Phi_inv'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="c1"># A global GP with a dense analytic inverse installs it on its</span>
+                <span class="c1"># own Phi (Phi.inv) when it is built; nothing is set here.</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">gsm</span> <span class="o">=</span> <span class="n">metamath</span><span class="o">.</span><span class="n">GlobalWoodburyKernel</span><span class="p">(</span><span class="n">Ns</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="o">.</span><span class="n">Fs</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="o">.</span><span class="n">Phi</span><span class="p">)</span>
 
                 <span class="n">loglike</span> <span class="o">=</span> <span class="n">ffunc</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gsm</span><span class="o">.</span><span class="n">make_kernelproduct</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ys</span><span class="p">))</span>
@@ -1160,7 +1182,7 @@
                     <span class="s1">'if you provided them using a generator, it may have been consumed already. '</span> <span class="o">+</span>
                     <span class="s1">'In that case you can use a list.'</span><span class="p">)</span>
 
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">ksolves</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">params</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">ksolve</span><span class="o">.</span><span class="n">params</span> <span class="k">for</span> <span class="n">ksolve</span> <span class="ow">in</span> <span class="n">ksolves</span><span class="p">):</span>
                 <span class="n">solves</span> <span class="o">=</span> <span class="p">[</span><span class="n">ksolve</span><span class="p">({})</span> <span class="k">for</span> <span class="n">ksolve</span> <span class="ow">in</span> <span class="n">ksolves</span><span class="p">]</span>
                 <span class="n">FtNmy</span> <span class="o">=</span> <span class="n">matrix</span><span class="o">.</span><span class="n">jnp</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">solve</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">solve</span> <span class="ow">in</span> <span class="n">solves</span><span class="p">])</span>
 
@@ -1219,16 +1241,28 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">ArrayLikelihood</span><span class="p">(</span><span class="n">summary</span><span class="o">.</span><span class="n">SummaryMixin</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">psls</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">commongp</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">globalgp</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">transform</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                  <span class="n">decenter</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">extsignals</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="c1"># clogL/logL without a commongp are plain sums over the pulsar</span>
+        <span class="c1"># likelihoods, so these arguments would be stored and then ignored.</span>
+        <span class="k">if</span> <span class="n">commongp</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">transform</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">extsignals</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"ArrayLikelihood: extsignals/transform requires a commongp"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">es</span> <span class="ow">in</span> <span class="n">extsignals</span> <span class="ow">or</span> <span class="p">[]:</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">es</span><span class="o">.</span><span class="n">Fs</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">psls</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"ArrayLikelihood: ExtSignal </span><span class="si">{</span><span class="n">es</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">es</span><span class="o">.</span><span class="n">Fs</span><span class="p">)</span><span class="si">}</span><span class="s2"> bases "</span>
+                    <span class="sa">f</span><span class="s2">"for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">psls</span><span class="p">)</span><span class="si">}</span><span class="s2"> pulsars"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">psls</span> <span class="o">=</span> <span class="n">psls</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">commongp</span> <span class="o">=</span> <span class="n">commongp</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span> <span class="o">=</span> <span class="n">globalgp</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span> <span class="o">=</span> <span class="n">signals</span><span class="o">.</span><span class="n">CompoundGlobalGP</span><span class="p">(</span><span class="n">globalgp</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">globalgp</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="n">globalgp</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">transform</span> <span class="o">=</span> <span class="n">transform</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">decenter</span> <span class="o">=</span> <span class="n">decenter</span>
         <span class="c1"># extsignals: deterministic signals on their OWN basis (matrix.ExtSignal),</span>
         <span class="c1"># for signals needing higher frequencies than the GP bases reach (e.g. a</span>
         <span class="c1"># CW); see discovery.deterministic.makecw_extsignal. For same-basis</span>
         <span class="c1"># deterministic Fourier signals, use makecommongp_fourier(..., means=...)</span>
-        <span class="c1"># instead.</span>
+        <span class="c1"># instead. logL and conditional subtract F @ coeffs(params) from the</span>
+        <span class="c1"># residuals before the Woodbury; clogL folds the same signal in as</span>
+        <span class="c1"># cross-terms.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">extsignals</span> <span class="o">=</span> <span class="n">extsignals</span>
 
     <span class="nd">@functools</span><span class="o">.</span><span class="n">cached_property</span>
@@ -1244,8 +1278,12 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">vsm</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">commongp</span><span class="p">,</span> <span class="s1">'index'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">vsm</span><span class="o">.</span><span class="n">means</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">commongp</span><span class="p">,</span> <span class="s1">'means'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 
+        <span class="c1"># Always from psl.y, not self.ys: logL may have run first and the two</span>
+        <span class="c1"># cached properties must not subtract the signal twice.</span>
+        <span class="n">raw_ys</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">psl</span><span class="o">.</span><span class="n">y</span> <span class="k">for</span> <span class="n">psl</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">psls</span><span class="p">)</span>
+        <span class="n">ys</span> <span class="o">=</span> <span class="n">utils</span><span class="o">.</span><span class="n">residuals_minus_extsignals</span><span class="p">(</span><span class="n">raw_ys</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">extsignals</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vsm</span><span class="p">,</span> <span class="s1">'make_conditional'</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">ffunc</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vsm</span><span class="o">.</span><span class="n">make_conditional</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ys</span><span class="p">))</span>
+            <span class="k">return</span> <span class="n">ffunc</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vsm</span><span class="o">.</span><span class="n">make_conditional</span><span class="p">(</span><span class="n">ys</span><span class="p">))</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s1">'No ArrayLikelihood.conditional with this setup so far.'</span><span class="p">)</span>
 
@@ -1364,6 +1402,7 @@
         <span class="k">return</span> <span class="n">ffunc</span><span class="p">(</span><span class="n">loglike</span><span class="p">)</span>
 
     <span class="nd">@functools</span><span class="o">.</span><span class="n">cached_property</span>
+    <span class="nd">@_logl_outside_trace</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">logL</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">commongp</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1381,21 +1420,23 @@
         <span class="n">commongp</span> <span class="o">=</span> <span class="n">matrix</span><span class="o">.</span><span class="n">VectorCompoundGP</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">commongp</span><span class="p">)</span>
 
         <span class="n">Ns</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ys</span> <span class="o">=</span> <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="p">[(</span><span class="n">psl</span><span class="o">.</span><span class="n">N</span><span class="p">,</span> <span class="n">psl</span><span class="o">.</span><span class="n">y</span><span class="p">)</span> <span class="k">for</span> <span class="n">psl</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">psls</span><span class="p">])</span>
+        <span class="n">ys</span> <span class="o">=</span> <span class="n">utils</span><span class="o">.</span><span class="n">residuals_minus_extsignals</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ys</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">extsignals</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">vsm</span> <span class="o">=</span> <span class="n">matrix</span><span class="o">.</span><span class="n">VectorWoodburyKernel_varP</span><span class="p">(</span><span class="n">Ns</span><span class="p">,</span> <span class="n">commongp</span><span class="o">.</span><span class="n">F</span><span class="p">,</span> <span class="n">commongp</span><span class="o">.</span><span class="n">Phi</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">vsm</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">commongp</span><span class="p">,</span> <span class="s1">'index'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">vsm</span><span class="o">.</span><span class="n">means</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">commongp</span><span class="p">,</span> <span class="s1">'means'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">loglike</span> <span class="o">=</span> <span class="n">ffunc</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vsm</span><span class="o">.</span><span class="n">make_kernelproduct</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ys</span><span class="p">))</span>
+            <span class="n">loglike</span> <span class="o">=</span> <span class="n">ffunc</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vsm</span><span class="o">.</span><span class="n">make_kernelproduct</span><span class="p">(</span><span class="n">ys</span><span class="p">))</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="o">.</span><span class="n">Phi</span><span class="p">,</span> <span class="n">metamath</span><span class="o">.</span><span class="n">NoiseMatrix</span><span class="p">):</span>
                 <span class="n">Ns</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ys</span> <span class="o">=</span> <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="p">[(</span><span class="n">psl</span><span class="o">.</span><span class="n">N</span><span class="p">,</span> <span class="n">psl</span><span class="o">.</span><span class="n">y</span><span class="p">)</span> <span class="k">for</span> <span class="n">psl</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">psls</span><span class="p">])</span>
+                <span class="n">ys</span> <span class="o">=</span> <span class="n">utils</span><span class="o">.</span><span class="n">residuals_minus_extsignals</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ys</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">extsignals</span><span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">gsm</span> <span class="o">=</span> <span class="n">metamath</span><span class="o">.</span><span class="n">GlobalWoodburyKernel</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vsm</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="o">.</span><span class="n">Fs</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="o">.</span><span class="n">Phi</span><span class="p">)</span>
 
-                <span class="n">loglike</span> <span class="o">=</span> <span class="n">ffunc</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gsm</span><span class="o">.</span><span class="n">make_kernelproduct</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ys</span><span class="p">))</span>
+                <span class="n">loglike</span> <span class="o">=</span> <span class="n">ffunc</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gsm</span><span class="o">.</span><span class="n">make_kernelproduct</span><span class="p">(</span><span class="n">ys</span><span class="p">))</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">P_var_inv</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="o">.</span><span class="n">Phi_inv</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="o">.</span><span class="n">Phi</span><span class="o">.</span><span class="n">make_inv</span><span class="p">()</span>
-                <span class="n">kterms</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">vsm</span><span class="o">.</span><span class="n">make_kernelterms</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ys</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="o">.</span><span class="n">Fs</span><span class="p">)</span>
+                <span class="n">kterms</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">vsm</span><span class="o">.</span><span class="n">make_kernelterms</span><span class="p">(</span><span class="n">ys</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="o">.</span><span class="n">Fs</span><span class="p">)</span>
 
                 <span class="n">npsr</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="o">.</span><span class="n">Fs</span><span class="p">)</span>
                 <span class="n">ngp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">globalgp</span><span class="o">.</span><span class="n">Fs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>

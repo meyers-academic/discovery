@@ -652,6 +652,8 @@
 <span class="c1"># Backend configuration and shared kernel primitives now live in `utils.py`.</span>
 <span class="c1"># They are re-exported here so legacy callers (signals.py, likelihood.py) that</span>
 <span class="c1"># reach them as `matrix.&lt;name&gt;` keep working until those modules are migrated.</span>
+<span class="c1"># `utils.config` writes the configuration-dependent names back into this module</span>
+<span class="c1"># after each call; this import only supplies the initial values.</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">config</span><span class="p">,</span>
     <span class="n">rngkey</span><span class="p">,</span>
@@ -660,6 +662,7 @@
     <span class="n">jnpkey</span><span class="p">,</span> <span class="n">jnpsplit</span><span class="p">,</span> <span class="n">jnpnormal</span><span class="p">,</span>
     <span class="n">matrix_factor</span><span class="p">,</span> <span class="n">matrix_solve</span><span class="p">,</span> <span class="n">matrix_norm</span><span class="p">,</span>
     <span class="n">partial</span><span class="p">,</span> <span class="n">SM_algorithm</span><span class="p">,</span> <span class="n">regularize_FtNmF</span><span class="p">,</span> <span class="n">single_precision</span><span class="p">,</span>
+    <span class="n">stack_gp_means</span><span class="p">,</span>
     <span class="n">Kernel</span><span class="p">,</span>
     <span class="n">ConstantKernel</span><span class="p">,</span>
     <span class="n">VariableKernel</span><span class="p">,</span>
@@ -670,6 +673,7 @@
     <span class="n">ConstantGP</span><span class="p">,</span>
     <span class="n">VariableGP</span><span class="p">,</span>
     <span class="n">GlobalVariableGP</span><span class="p">,</span>
+    <span class="n">group_index_by_pulsar</span><span class="p">,</span>
     <span class="n">ExtSignal</span><span class="p">,</span>
     <span class="n">make_uind</span><span class="p">,</span>
     <span class="n">smup_ind</span><span class="p">,</span>
@@ -830,7 +834,14 @@
     <span class="k">else</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s1">'VectorCompoundGP works only with VariableGPs so far.'</span><span class="p">)</span>
 
-    <span class="n">multigp</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">g</span><span class="p">)</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="p">[</span><span class="n">gp</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">for</span> <span class="n">gp</span> <span class="ow">in</span> <span class="n">gplist</span><span class="p">])]</span>
+    <span class="n">multigp</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="n">group_index_by_pulsar</span><span class="p">(</span><span class="n">gplist</span><span class="p">)</span>
+
+    <span class="c1"># A list of commongps, or a commongp plus a globalgp, must keep each</span>
+    <span class="c1"># block's prior mean. Zeros fill blocks that have none; a flat globalgp</span>
+    <span class="c1"># mean is reshaped to (npsr, k) inside stack_gp_means.</span>
+    <span class="n">stacked</span> <span class="o">=</span> <span class="n">stack_gp_means</span><span class="p">(</span><span class="n">gplist</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">stacked</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">multigp</span><span class="o">.</span><span class="n">means</span> <span class="o">=</span> <span class="n">stacked</span>
 
     <span class="k">return</span> <span class="n">multigp</span></div>
 

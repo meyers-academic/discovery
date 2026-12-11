@@ -742,11 +742,12 @@ noise, …). Correlated common/global GPs are handled by
 
 <dl class="py function">
 <dt class="sig sig-object py" id="discovery.summary.describe_global">
-<span class="sig-prename descclassname"><span class="pre">discovery.summary.</span></span><span class="sig-name descname"><span class="pre">describe_global</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gp</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'global'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sampled</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/discovery/summary.html#describe_global"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#discovery.summary.describe_global" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">discovery.summary.</span></span><span class="sig-name descname"><span class="pre">describe_global</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gp</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'global'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sampled</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">psr_names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/discovery/summary.html#describe_global"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#discovery.summary.describe_global" title="Link to this definition">#</a></dt>
 <dd><p>Describe a correlated common/global GP (or a compound of them).</p>
 <p>These fan a single process out over every pulsar, so identity is read from
 the per-pulsar coefficient-index keys: one summary row per distinct signal
-name found there.</p>
+name found there. <code class="docutils literal notranslate"><span class="pre">psr_names</span></code> are the model’s pulsar names; a name that
+contains ‘_’ is matched in full instead of cut at the first underscore.</p>
 </dd></dl>
 
 <dl class="py function">

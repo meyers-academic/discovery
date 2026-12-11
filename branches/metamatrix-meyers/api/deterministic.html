@@ -690,6 +690,12 @@ likelihood folds it in via GP-CW cross-terms; the CW parameters never enter
 the GP prior.</p>
 <p>Thin wrapper over <code class="docutils literal notranslate"><span class="pre">signals.make_extsignal_fourier</span></code> with the analytic
 monochromatic projection <code class="docutils literal notranslate"><span class="pre">makefourier_binary</span></code> as the coefficient map.</p>
+<p>The projection window is <code class="docutils literal notranslate"><span class="pre">[mintoa,</span> <span class="pre">mintoa</span> <span class="pre">+</span> <span class="pre">T]</span></code> and the series is
+periodic on it. A CW does not close on that window, so the reconstruction
+at each pulsar’s first and last TOAs tends to the average of the two
+endpoint values, and adding components does not reduce that error (a few
+percent of the signal rms over the whole span). Away from the window ends
+the error falls with <code class="docutils literal notranslate"><span class="pre">components</span></code>.</p>
 </dd></dl>
 
 <dl class="py function">

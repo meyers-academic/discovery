@@ -674,7 +674,9 @@
 <span class="c1"># parameter-name suffix encoding an array shape, e.g. 'rednoise_log10_rho(30)'</span>
 <span class="n">_SHAPE_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s1">'\(([\d,\s]+)\)$'</span><span class="p">)</span>
 <span class="c1"># coefficient-vector name set by every GP factory: '{psr}_{signal}_coefficients(N)'</span>
+<span class="c1"># The pulsar half is not a regex guess: names may themselves contain '_'.</span>
 <span class="n">_COEFF_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s1">'^(?P&lt;psr&gt;.+?)_(?P&lt;sig&gt;.+)_coefficients\((?P&lt;n&gt;\d+)\)$'</span><span class="p">)</span>
+<span class="n">_COEFF_TAIL_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s1">'^(?P&lt;sig&gt;.+)_coefficients\((?P&lt;n&gt;\d+)\)$'</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="SignalInfo">
@@ -758,6 +760,26 @@
     <span class="k">return</span> <span class="n">out</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_parse_coeff_key</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">psr_names</span><span class="o">=</span><span class="p">()):</span>
+<span class="w">    </span><span class="sd">"""Split ``'{psr}_{signal}_coefficients(N)'`` into ``(psr, signal, N)``.</span>
+
+<span class="sd">    Known pulsar names are tried longest-first, so ``psr_0_rn_coefficients(2)``</span>
+<span class="sd">    with name ``psr_0`` is signal ``rn`` rather than pulsar ``psr`` and signal</span>
+<span class="sd">    ``0_rn``. Keys that match no known name keep the shortest-prefix parse.</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">psr_names</span> <span class="k">if</span> <span class="n">n</span><span class="p">},</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="n">prefix</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">_'</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">key</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">prefix</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">tail</span> <span class="o">=</span> <span class="n">_COEFF_TAIL_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">key</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">):])</span>
+        <span class="k">if</span> <span class="n">tail</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">name</span><span class="p">,</span> <span class="n">tail</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s1">'sig'</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">tail</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s1">'n'</span><span class="p">))</span>
+    <span class="n">guessed</span> <span class="o">=</span> <span class="n">_COEFF_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">guessed</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">guessed</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s1">'psr'</span><span class="p">),</span> <span class="n">guessed</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s1">'sig'</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">guessed</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s1">'n'</span><span class="p">))</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_coefficients_label</span><span class="p">(</span><span class="n">keys</span><span class="p">,</span> <span class="n">sampled</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""How ``clogL`` treats the GP with coefficient-index *keys*, given the set</span>
 <span class="sd">    of keys it samples; ``logL`` marginalizes every GP."""</span>
@@ -812,17 +834,18 @@
 
 <div class="viewcode-block" id="describe_global">
 <a class="viewcode-back" href="../../api/summary.html#discovery.summary.describe_global">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">describe_global</span><span class="p">(</span><span class="n">gp</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s1">'global'</span><span class="p">,</span> <span class="n">sampled</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">()):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">describe_global</span><span class="p">(</span><span class="n">gp</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s1">'global'</span><span class="p">,</span> <span class="n">sampled</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(),</span> <span class="n">psr_names</span><span class="o">=</span><span class="p">()):</span>
 <span class="w">    </span><span class="sd">"""Describe a correlated common/global GP (or a compound of them).</span>
 
 <span class="sd">    These fan a single process out over every pulsar, so identity is read from</span>
 <span class="sd">    the per-pulsar coefficient-index keys: one summary row per distinct signal</span>
-<span class="sd">    name found there.</span>
+<span class="sd">    name found there. ``psr_names`` are the model's pulsar names; a name that</span>
+<span class="sd">    contains '_' is matched in full instead of cut at the first underscore.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">gp</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
         <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">gp</span><span class="p">:</span>
-            <span class="n">out</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">describe_global</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="n">scope</span><span class="p">,</span> <span class="n">sampled</span><span class="p">))</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">describe_global</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="n">scope</span><span class="p">,</span> <span class="n">sampled</span><span class="p">,</span> <span class="n">psr_names</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">out</span>
 
     <span class="n">idx</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">gp</span><span class="p">,</span> <span class="s1">'index'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
@@ -830,14 +853,13 @@
     <span class="c1"># each pulsar's slice into the stacked coefficient vector.</span>
     <span class="n">sigs</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">sli</span> <span class="ow">in</span> <span class="n">idx</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="n">m</span> <span class="o">=</span> <span class="n">_COEFF_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">m</span><span class="p">:</span>
+        <span class="n">parsed</span> <span class="o">=</span> <span class="n">_parse_coeff_key</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">psr_names</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">parsed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">continue</span>
-        <span class="n">sig</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s1">'sig'</span><span class="p">)</span>
-        <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s1">'n'</span><span class="p">))</span>
+        <span class="n">psr</span><span class="p">,</span> <span class="n">sig</span><span class="p">,</span> <span class="n">n</span> <span class="o">=</span> <span class="n">parsed</span>
         <span class="n">entry</span> <span class="o">=</span> <span class="n">sigs</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">sig</span><span class="p">,</span> <span class="p">{</span><span class="s1">'npsr'</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s1">'n'</span><span class="p">:</span> <span class="n">n</span><span class="p">,</span> <span class="s1">'slices'</span><span class="p">:</span> <span class="p">{},</span> <span class="s1">'keys'</span><span class="p">:</span> <span class="p">[]})</span>
         <span class="n">entry</span><span class="p">[</span><span class="s1">'npsr'</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
-        <span class="n">entry</span><span class="p">[</span><span class="s1">'slices'</span><span class="p">][</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s1">'psr'</span><span class="p">)]</span> <span class="o">=</span> <span class="n">sli</span>
+        <span class="n">entry</span><span class="p">[</span><span class="s1">'slices'</span><span class="p">][</span><span class="n">psr</span><span class="p">]</span> <span class="o">=</span> <span class="n">sli</span>
         <span class="n">entry</span><span class="p">[</span><span class="s1">'keys'</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
 
     <span class="n">allpars</span> <span class="o">=</span> <span class="n">_prior_params</span><span class="p">(</span><span class="n">gp</span><span class="p">)</span>            <span class="c1"># prior params + any common mean params</span>
@@ -962,19 +984,20 @@
     <span class="n">own</span><span class="p">,</span> <span class="n">outer</span> <span class="o">=</span> <span class="n">_sampled_keys</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">psl</span><span class="p">,</span> <span class="n">sampled</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">([</span><span class="n">model</span><span class="p">]</span> <span class="k">if</span> <span class="n">psls</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">psls</span><span class="p">,</span> <span class="n">own</span><span class="p">):</span>
         <span class="n">collections</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">_psl_name</span><span class="p">(</span><span class="n">psl</span><span class="p">),</span> <span class="n">_ntoa</span><span class="p">(</span><span class="n">psl</span><span class="p">),</span> <span class="n">_pulsar_signals</span><span class="p">(</span><span class="n">psl</span><span class="p">,</span> <span class="n">sampled</span><span class="p">)))</span>
+    <span class="n">psr_names</span> <span class="o">=</span> <span class="p">[</span><span class="n">label</span> <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">collections</span><span class="p">]</span>
 
     <span class="n">commongp</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="s1">'commongp'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">commongp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">cg</span> <span class="o">=</span> <span class="n">commongp</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">commongp</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="p">[</span><span class="n">commongp</span><span class="p">]</span>
         <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">g</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">cg</span><span class="p">):</span>
             <span class="n">handle</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'commongp[</span><span class="si">{</span><span class="n">j</span><span class="si">}</span><span class="s1">]'</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">commongp</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="s1">'commongp'</span>
-            <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">describe_global</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s1">'common'</span><span class="p">,</span> <span class="n">sampled</span><span class="o">=</span><span class="n">outer</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">describe_global</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s1">'common'</span><span class="p">,</span> <span class="n">sampled</span><span class="o">=</span><span class="n">outer</span><span class="p">,</span> <span class="n">psr_names</span><span class="o">=</span><span class="n">psr_names</span><span class="p">):</span>
                 <span class="n">info</span><span class="o">.</span><span class="n">handle</span> <span class="o">=</span> <span class="n">handle</span>
                 <span class="n">commons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">info</span><span class="p">)</span>
 
     <span class="n">globalgp</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="s1">'globalgp'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">globalgp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">describe_global</span><span class="p">(</span><span class="n">globalgp</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s1">'global'</span><span class="p">,</span> <span class="n">sampled</span><span class="o">=</span><span class="n">outer</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">describe_global</span><span class="p">(</span><span class="n">globalgp</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s1">'global'</span><span class="p">,</span> <span class="n">sampled</span><span class="o">=</span><span class="n">outer</span><span class="p">,</span> <span class="n">psr_names</span><span class="o">=</span><span class="n">psr_names</span><span class="p">):</span>
             <span class="n">info</span><span class="o">.</span><span class="n">handle</span> <span class="o">=</span> <span class="s1">'globalgp'</span>
             <span class="n">commons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">info</span><span class="p">)</span>
 
@@ -1013,17 +1036,18 @@
 <span class="c1"># rendering</span>
 <span class="c1"># --------------------------------------------------------------------------</span>
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_backend_label</span><span class="p">():</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_backend_label</span><span class="p">(</span><span class="n">model</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Kernel family from the model class; precision from the working dtype.</span>
+
+<span class="sd">    Single precision leaves ``jax_enable_x64`` on and selects float32 through</span>
+<span class="sd">    ``utils.config(working=...)``, so the x64 flag is not the model's precision.</span>
+<span class="sd">    ``discovery._KERNELS`` is the global factory mode and can change after the</span>
+<span class="sd">    model is built; the class module cannot.</span>
+<span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">utils</span>
-    <span class="kn">import</span><span class="w"> </span><span class="nn">discovery</span>
-    <span class="n">kern</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">discovery</span><span class="p">,</span> <span class="s1">'_KERNELS'</span><span class="p">,</span> <span class="s1">'matrix'</span><span class="p">)</span>
-    <span class="n">dtype</span> <span class="o">=</span> <span class="s1">'float64'</span> <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">utils</span><span class="o">.</span><span class="n">jnp</span><span class="p">,</span> <span class="s1">'float64'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">else</span> <span class="s1">'float32'</span>
-    <span class="c1"># x64 flag is the reliable signal for precision</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
-        <span class="n">prec</span> <span class="o">=</span> <span class="s1">'float64'</span> <span class="k">if</span> <span class="n">jax</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s1">'jax_enable_x64'</span><span class="p">)</span> <span class="k">else</span> <span class="s1">'float32'</span>
-    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-        <span class="n">prec</span> <span class="o">=</span> <span class="n">dtype</span>
+    <span class="n">leaf</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">model</span><span class="p">)</span><span class="o">.</span><span class="vm">__module__</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s1">'.'</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">kern</span> <span class="o">=</span> <span class="s1">'metamath'</span> <span class="k">if</span> <span class="s1">'metamath'</span> <span class="ow">in</span> <span class="n">leaf</span> <span class="k">else</span> <span class="s1">'matrix'</span>
+    <span class="n">prec</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">utils</span><span class="o">.</span><span class="n">working_dtype</span><span class="p">())</span><span class="o">.</span><span class="n">name</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s1">'backend: </span><span class="si">{</span><span class="n">kern</span><span class="si">}</span><span class="s1">, </span><span class="si">{</span><span class="n">prec</span><span class="si">}</span><span class="s1">'</span>
 
 
@@ -1079,7 +1103,7 @@
     <span class="n">W</span> <span class="o">=</span> <span class="mi">92</span> <span class="o">+</span> <span class="p">(</span><span class="mi">20</span> <span class="k">if</span> <span class="n">show_access</span> <span class="k">else</span> <span class="mi">0</span><span class="p">)</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">title</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">model</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
-    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s1">'discovery model summary   (</span><span class="si">{</span><span class="n">_backend_label</span><span class="p">()</span><span class="si">}</span><span class="s1">)'</span><span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s1">'discovery model summary   (</span><span class="si">{</span><span class="n">_backend_label</span><span class="p">(</span><span class="n">model</span><span class="p">)</span><span class="si">}</span><span class="s1">)'</span><span class="p">)</span>
     <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s1">'='</span> <span class="o">*</span> <span class="n">W</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_shape</span><span class="p">(</span><span class="n">s</span><span class="p">):</span>
@@ -1201,7 +1225,7 @@
             <span class="s1">'&lt;th style="text-align:right"&gt;free&lt;/th&gt;&lt;th&gt;coefficients&lt;/th&gt;'</span>
             <span class="s1">'&lt;th&gt;free parameters&lt;/th&gt;&lt;/tr&gt;'</span><span class="p">)</span>
     <span class="n">blocks</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s1">'&lt;b&gt;discovery </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">model</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s1">&lt;/b&gt; '</span>
-              <span class="sa">f</span><span class="s1">'&lt;span style="color:#777"&gt;(</span><span class="si">{</span><span class="n">_backend_label</span><span class="p">()</span><span class="si">}</span><span class="s1">)&lt;/span&gt;'</span><span class="p">]</span>
+              <span class="sa">f</span><span class="s1">'&lt;span style="color:#777"&gt;(</span><span class="si">{</span><span class="n">_backend_label</span><span class="p">(</span><span class="n">model</span><span class="p">)</span><span class="si">}</span><span class="s1">)&lt;/span&gt;'</span><span class="p">]</span>
     <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">ntoa</span><span class="p">,</span> <span class="n">sigs</span> <span class="ow">in</span> <span class="n">collections</span><span class="p">:</span>
         <span class="n">toa</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">ntoa</span><span class="si">}</span><span class="s1"> TOAs'</span> <span class="k">if</span> <span class="n">ntoa</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s1">''</span>
         <span class="n">blocks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s1">'&lt;div style="margin-top:6px"&gt;&lt;b&gt;</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s1">&lt;/b&gt; '</span>

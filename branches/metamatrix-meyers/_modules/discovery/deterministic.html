@@ -951,6 +951,13 @@
 
 <span class="sd">    Thin wrapper over ``signals.make_extsignal_fourier`` with the analytic</span>
 <span class="sd">    monochromatic projection ``makefourier_binary`` as the coefficient map.</span>
+
+<span class="sd">    The projection window is ``[mintoa, mintoa + T]`` and the series is</span>
+<span class="sd">    periodic on it. A CW does not close on that window, so the reconstruction</span>
+<span class="sd">    at each pulsar's first and last TOAs tends to the average of the two</span>
+<span class="sd">    endpoint values, and adding components does not reduce that error (a few</span>
+<span class="sd">    percent of the signal rms over the whole span). Away from the window ends</span>
+<span class="sd">    the error falls with ``components``.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.signals</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_extsignal_fourier</span>
 

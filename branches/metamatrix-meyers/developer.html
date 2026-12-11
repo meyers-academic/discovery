@@ -43,10 +43,14 @@
     <script src="_static/documentation_options.js?v=db78e746"></script>
     <script src="_static/doctools.js?v=9bcbadda"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'developer';</script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Build the Documentation" href="README.html" />
+    <link rel="prev" title="Pulsar Data" href="guide/pulsar_data.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
@@ -132,8 +136,15 @@
   <ul class="bd-navbar-elements navbar-nav">
     
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="tutorials/curn_example.html">
-    How best to run a CURN model
+  <a class="nav-link nav-internal" href="installation.html">
+    Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="quickstart.html">
+    Quick Start
   </a>
 </li>
 
@@ -153,15 +164,8 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="installation.html">
-    Installation
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="quickstart.html">
-    Quick Start
+  <a class="nav-link nav-internal" href="tutorials/basic_likelihood.html">
+    Basic Likelihood
   </a>
 </li>
 
@@ -174,8 +178,8 @@
                 <ul id="pst-nav-more-links" class="dropdown-menu">
                     
 <li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="tutorials/basic_likelihood.html">
-    Basic Likelihood
+  <a class="nav-link dropdown-item nav-internal" href="tutorials/curn_example.html">
+    How best to run a CURN model
   </a>
 </li>
 
@@ -216,6 +220,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="examples.html">
+    More examples
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="components/noise_signals.html">
     Noise and Signal Components
   </a>
@@ -232,6 +243,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="components/priors_spectra.html">
     GP Priors and Spectra
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="components/orf.html">
+    Overlap Reduction Functions
   </a>
 </li>
 
@@ -257,6 +275,13 @@
 </li>
 
 
+<li class=" current active">
+  <a class="nav-link dropdown-item nav-internal" href="#">
+    Developer Guide
+  </a>
+</li>
+
+
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="advanced/conditional_sampling.html">
     Conditional Sampling of GP Coefficients
@@ -273,7 +298,7 @@
 
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="metamatrix.html">
-    Metamatrix: graph-based kernels
+    Metamatrix: graph-based kernels (user guide)
   </a>
 </li>
 
@@ -281,13 +306,6 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="api/index.html">
     API Reference
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="examples.html">
-    Examples
   </a>
 </li>
 
@@ -358,8 +376,6 @@
       
       
       
-        
-      
       <dialog id="pst-primary-sidebar-modal"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
         
@@ -377,8 +393,15 @@
   <ul class="bd-navbar-elements navbar-nav">
     
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="tutorials/curn_example.html">
-    How best to run a CURN model
+  <a class="nav-link nav-internal" href="installation.html">
+    Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="quickstart.html">
+    Quick Start
   </a>
 </li>
 
@@ -398,22 +421,15 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="installation.html">
-    Installation
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="quickstart.html">
-    Quick Start
-  </a>
-</li>
-
-
-<li class="nav-item ">
   <a class="nav-link nav-internal" href="tutorials/basic_likelihood.html">
     Basic Likelihood
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="tutorials/curn_example.html">
+    How best to run a CURN model
   </a>
 </li>
 
@@ -454,6 +470,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="examples.html">
+    More examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="components/noise_signals.html">
     Noise and Signal Components
   </a>
@@ -470,6 +493,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="components/priors_spectra.html">
     GP Priors and Spectra
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="components/orf.html">
+    Overlap Reduction Functions
   </a>
 </li>
 
@@ -495,6 +525,13 @@
 </li>
 
 
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="#">
+    Developer Guide
+  </a>
+</li>
+
+
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="advanced/conditional_sampling.html">
     Conditional Sampling of GP Coefficients
@@ -511,7 +548,7 @@
 
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="metamatrix.html">
-    Metamatrix: graph-based kernels
+    Metamatrix: graph-based kernels (user guide)
   </a>
 </li>
 
@@ -519,13 +556,6 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="api/index.html">
     API Reference
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="examples.html">
-    Examples
   </a>
 </li>
 
@@ -612,8 +642,26 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="developer-guide">
 <h1>Developer Guide<a class="headerlink" href="#developer-guide" title="Link to this heading">#</a></h1>
-<section id="testing-template-project">
-<h2>Testing Template Project<a class="headerlink" href="#testing-template-project" title="Link to this heading">#</a></h2>
+<section id="documentation-and-backend-design">
+<h2>Documentation and backend design<a class="headerlink" href="#documentation-and-backend-design" title="Link to this heading">#</a></h2>
+<div class="toctree-wrapper compound">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="README.html">Build the documentation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="metamatrix_dev.html">Metamatrix: developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design/README.html">Design notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design/metamatrix/architecture.html">Metamatrix architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design/metamatrix/deletion_checklist.html">Deletion checklist: legacy <code class="docutils literal notranslate"><span class="pre">matrix.py</span></code> path</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design/metamatrix/parity_coverage.html">Parity coverage (matrix ↔ metamath)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design/single_precision/README.html">Single-precision design notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design/single_precision/future.html">Future work — single precision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design/single_precision/research_refdelta.html">Reference + delta likelihood: the analytic increments (Sec. IV–V distilled)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design/single_precision/research_nested.html">Nested reference+delta increment for the fused path (VERIFIED f64)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design/single_precision/adr/0001-reference-is-a-frozen-covariance.html">The reference is a frozen covariance set, not a parameter point</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design/single_precision/adr/0002-respect-fused-nesting-no-flattening.html">Reference+delta respects the fused per-pulsar nesting (no flattening)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design/single_precision/adr/0003-reference-delta-is-opt-in.html">Reference+delta is opt-in; absent a reference the likelihood is unchanged</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design/single_precision/adr/0004-timing-model-projection.html">Timing-model projection = exact flat-prior marginalization (and it keeps the corrections)</a></li>
+</ul>
+</div>
 </section>
 </section>
 
@@ -627,6 +675,24 @@
                 <footer class="prev-next-footer d-print-none">
                   
 <div class="prev-next-area">
+    <a class="left-prev"
+       href="guide/pulsar_data.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Pulsar Data</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="README.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Build the Documentation</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
 </div>
                 </footer>
               
@@ -646,7 +712,7 @@
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#testing-template-project">Testing Template Project</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#documentation-and-backend-design">Documentation and backend design</a></li>
 </ul>
   </nav></div>
 

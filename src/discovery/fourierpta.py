@@ -51,7 +51,7 @@ import jax.numpy as jnp
 from . import _kernels as kernels
 from . import signals
 from . import utils
-
+from loguru import logger
 import jax.random as jrand
 
 @dataclasses.dataclass
@@ -104,45 +104,78 @@ class FourierSummary:
         \mathbf F^\top\mathbf N^{-1}\mathbf F = \mathbf M, \qquad
         \mathbf F^\top\mathbf N^{-1}\mathbf y = \mathbf b_0 .
 
-    With unit noise this asks for a "square root" of :math:`\mathbf M`. Diagonalize
-    :math:`\mathbf M = \mathbf U\boldsymbol\Lambda\mathbf U^\top` and take
+    With unit noise this asks for a "square root" of :math:`\mathbf M`. It is taken in
+    prior-whitened coordinates, where every direction is measured against the reference
+    prior. Solve the generalized eigenproblem
+    :math:`\mathbf M\mathbf u_i = r_i\,\boldsymbol\varphi_0^{-1}\mathbf u_i`, i.e. diagonalize
 
     .. math::
 
-        \mathbf F = \boldsymbol\Lambda^{1/2}\mathbf U^\top
-        \;\Rightarrow\; \mathbf F^\top\mathbf F = \mathbf U\boldsymbol\Lambda\mathbf U^\top = \mathbf M,
-        \qquad
-        \mathbf y = \boldsymbol\Lambda^{-1/2}\mathbf U^\top\mathbf b_0
-        \;\Rightarrow\; \mathbf F^\top\mathbf y
-        = \mathbf U\boldsymbol\Lambda^{1/2}\boldsymbol\Lambda^{-1/2}\mathbf U^\top\mathbf b_0 = \mathbf b_0 .
+        \mathbf W = \boldsymbol\varphi_0^{1/2}\,\mathbf M\,\boldsymbol\varphi_0^{1/2}
+        = \mathbf V\mathbf R\mathbf V^\top, \qquad \mathbf R = \operatorname{diag}(r_i),
 
-    In pulsar terms, each stand-in "TOA" :math:`y_i` is one eigen-combination
-    :math:`\mathbf u_i^\top\mathbf a` of Fourier coefficients, measured with precision
-    :math:`\lambda_i`. Everything after that is ordinary discovery: the stand-in gets the
+    and take
+
+    .. math::
+
+        \mathbf F = \mathbf R^{1/2}\mathbf V^\top\boldsymbol\varphi_0^{-1/2}
+        \;\Rightarrow\; \mathbf F^\top\mathbf F
+        = \boldsymbol\varphi_0^{-1/2}\mathbf V\mathbf R\mathbf V^\top\boldsymbol\varphi_0^{-1/2} = \mathbf M,
+        \qquad
+        \mathbf y = \mathbf R^{-1/2}\mathbf V^\top\boldsymbol\varphi_0^{1/2}\mathbf b_0
+        \;\Rightarrow\; \mathbf F^\top\mathbf y = \mathbf b_0 .
+
+    Here :math:`r_i` is the **data-to-prior information ratio** along
+    :math:`\mathbf u_i`: the summary precision there is the prior's times
+    :math:`1 + r_i`, so the summary variance is the prior's shrunk by :math:`1/(1 + r_i)`.
+    In pulsar terms, each stand-in "TOA" :math:`y_i` is one combination of Fourier
+    coefficients, measured with :math:`r_i` times the reference prior's precision.
+    Everything after that is ordinary discovery: the stand-in gets the
     same red-noise / common / HD GPs as a real pulsar (their bases served by
     :func:`summarybasis`), and ``logL`` marginalizes the coefficients (draft Eq. 18) while
     ``clogL`` samples them (draft Eq. 16), with decentering, anisotropic ORFs, mixed arrays of
     summaries and time-domain pulsars, etc. all working as usual. A Cholesky factor of
     :math:`\mathbf M` would do as well; the eigendecomposition is used because it handles
-    the two awkward cases cleanly:
+    the awkward directions cleanly, judging each against the prior (``drop_ratio``,
+    ``error_ratio``) rather than against the best-measured direction:
 
-    - :math:`\lambda_i \approx 0`: a combination of coefficients the data do not constrain
-      at all -- for instance the lowest frequencies of a pulsar shorter than the array
-      span, which the timing model absorbs. Its row of :math:`\mathbf F` would be zero
-      and :math:`y_i = 0/0`, so it is dropped (eigenvalues below ``rtol`` times the
-      largest are roundoff). :math:`\mathbf b_0` should have no component along it; a
-      warning is raised if it does by enough to matter.
-    - :math:`\lambda_i < 0`: :math:`\mathbf M` has no real square root. This happens when
-      the reference prior is *narrower* than the summary in some direction, i.e.
-      :math:`\boldsymbol\eta_0` is too quiet. The prior swap is importance sampling from
-      :math:`\boldsymbol\varphi_0` to :math:`\boldsymbol\varphi(\boldsymbol\eta)`, which
-      needs :math:`\boldsymbol\varphi_0` broader than anything step 2 explores; an error
-      is raised. A louder :math:`\boldsymbol\eta_0` is always valid (just less efficient).
+    - :math:`r_i > 0`: kept, however small (down to the roundoff level of the
+      eigendecomposition, :math:`\sim n_\text{coeff}\,\epsilon\max_i r_i`); the stand-in
+      reproduces :math:`\mathbf M` and :math:`\mathbf b_0` exactly along it.
+    - :math:`r_i \approx 0`, or ``-drop_ratio`` (default :math:`10^{-4}`) :math:`< r_i \le 0`:
+      a combination of coefficients the data do not constrain -- for instance the lowest
+      frequencies, which the timing model's spin-down absorbs, or frequencies near 1/yr
+      degenerate with the astrometric fit. Its row of :math:`\mathbf F` would be ~0 and
+      :math:`y_i = 0/0`, so it is dropped; the summary there just returns the prior. A
+      slightly negative :math:`r_i` is expected here: with sampled noise,
+      :math:`\boldsymbol\Sigma_0 = \mathbb E_k[\boldsymbol\Sigma_k] + \operatorname{Cov}_k[\hat{\mathbf a}_k]`,
+      and the finite-sample scatter of the covariance term decides the sign along
+      directions where :math:`\mathbf M` is analytically ~0. :math:`\mathbf b_0` should have
+      no component along a dropped direction; a warning is raised if it does by enough
+      to matter.
+    - ``-error_ratio`` :math:`< r_i \le` ``-drop_ratio``: the summary is marginally
+      *broader* than the reference prior, which a consistent summary cannot be. Clipped to
+      :math:`r_i = 0` (dropped) with a warning.
+    - :math:`r_i \le` ``-error_ratio`` (default :math:`-10^{-2}`): the summary is broader
+      than the prior by a fraction :math:`|r_i|`, more than sampling scatter; an error is
+      raised. Each conditional is narrower than the prior
+      (:math:`\boldsymbol\Sigma_k \preceq \boldsymbol\varphi_0`), but with sampled noise
+      the spread :math:`\operatorname{Cov}_k[\hat{\mathbf a}_k]` (e.g. red noise trading
+      power with DM or chromatic noise) can exceed the room
+      :math:`\boldsymbol\varphi_0 - \mathbb E_k[\boldsymbol\Sigma_k]`. Along directions the
+      data constrain, that room grows with :math:`\boldsymbol\varphi_0` while the spread of
+      :math:`\hat{\mathbf a}_k` saturates, so the remedy is a louder reference spectrum
+      :math:`\boldsymbol\eta_0` (or, for a short step-1 chain, more noise samples).
+      A louder :math:`\boldsymbol\eta_0` does *not* help the unconstrained directions
+      above, where :math:`r_i` is sampling scatter around zero.
+
+    Clipping a direction changes the step-2 log-likelihood by about :math:`|r_i|/2`, times
+    :math:`\varphi/\varphi_0` along it for step-2 spectra louder than the reference.
 
     **Normalization.** The stand-in's white noise is :math:`\mathbf N = s\,\mathbf I` (with
     :math:`\mathbf F` and :math:`\mathbf y` scaled by :math:`\sqrt s`), which leaves the two
-    arrays above unchanged but adds :math:`-\tfrac r2\log s` to the log-likelihood
-    (:math:`r` = number of kept eigenvalues). The scale :math:`s` (``noise``) is chosen so
+    arrays above unchanged but adds :math:`-\tfrac{n_\text{kept}}{2}\log s` to the
+    log-likelihood (:math:`n_\text{kept}` = number of kept directions). The scale :math:`s` (``noise``) is chosen so
     that the stand-in's likelihoods are *exactly*, not just up to a constant,
 
     .. math::
@@ -185,7 +218,7 @@ class FourierSummary:
 
     The stand-in pulsar is just data:
 
-    >>> summary.residuals.shape, summary.Fmat.shape     # (r,), (r, n); r = n unless directions dropped
+    >>> summary.residuals.shape, summary.Fmat.shape     # (n_kept,), (n_kept, n_coeff); n_kept = n_coeff unless directions dropped
     >>> np.allclose(summary.Fmat.T @ summary.Fmat / summary.noise, summary.TtNT)
     True
 
@@ -237,9 +270,15 @@ class FourierSummary:
     # likelihoods are relative to it -- add it for absolute likelihoods.
     logL0: float = 0.0
 
-    # eigenvalues of TtNT below rtol * max are roundoff, treated as zero (the
-    # stand-in data then have fewer than n entries)
-    rtol: float = 1e-14
+    # thresholds on negative data-to-prior information ratios r_i (the generalized
+    # eigenvalues of TtNT relative to phi0^-1; see "The stand-in pulsar"), i.e. on how much
+    # broader than the reference prior the summary is along some direction:
+    # -drop_ratio < r_i <= ~0 is sampling scatter along a direction the data do not
+    # constrain, dropped silently (the stand-in data then have fewer than n_coeff entries);
+    # -error_ratio < r_i <= -drop_ratio is clipped to 0 with a warning; r_i <= -error_ratio
+    # is an error
+    drop_ratio: float = 1e-4
+    error_ratio: float = 1e-2
 
     @property
     def ncoeff(self):
@@ -294,6 +333,7 @@ class FourierSummary:
         :class:`GaussianMixture` in the whitened coordinates :math:`\mathbf y` (see ``L0``).
         With ``K``, use ``K`` samples spaced evenly through the step-1 samples; the
         non-Gaussian tails are carried by rare components, so ``K`` needs checking."""
+        logger.debug("Running mixture")
         ahat, Sigma = self._components(K=K, indexes=indexes, random_draw=random_draw)
         Linv0 = np.linalg.inv(self.L0)
 
@@ -309,75 +349,119 @@ class FourierSummary:
 
 
         if indexes is None and not random_draw:
+            logger.debug("Mixture takes equally spaced draws from list")
             idx = np.arange(len(self.ahat_samples)) if K is None else \
                   np.linspace(0, len(self.ahat_samples) - 1, K).astype(int)
             return self.ahat_samples[idx], self.Sigma_samples[idx]
         elif indexes is None and random_draw:
+            logger.debug("Mixture takes random draws from list")
             if K is None:
                 idx = np.random.randint(0, len(self.ahat_samples), size=len(self.ahat_samples))
             else:
                 idx = np.random.randint(0, len(self.ahat_samples), size=K)
             return self.ahat_samples[idx], self.Sigma_samples[idx]
         elif indexes is not None:
+            logger.debug("Mixture takes draws supplied by user")
             return self.ahat_samples[indexes], self.Sigma_samples[indexes]
 
 
 
     @property
     def _standin(self):
+        r"""Stand-in design matrix, data and white-noise variance, ``(Fmat, residuals, noise)``,
+        built once in prior-whitened coordinates (see "The stand-in pulsar" above).
+
+        Notation: ``n_coeff`` Fourier coefficients; ``n_kept`` directions kept, those the
+        data constrain (data-to-prior information ratio above roundoff).
+        """
         if '_standin_cache' not in self.__dict__:
-            lam, U = np.linalg.eigh(self.TtNT)
-            if lam[0] < -self.rtol * lam[-1]:
+            # Generalized eigenproblem M u_i = r_i phi0^-1 u_i, solved as an ordinary one in
+            # prior-whitened coordinates: W = phi0^1/2 M phi0^1/2 = V diag(r) V^T. r_i is the
+            # data-to-prior information ratio along u_i = phi0^1/2 v_i.
+            sqrt_phi0 = np.sqrt(self.phi0)                                    # (n_coeff,)
+            whitened_info = sqrt_phi0[:, None] * self.TtNT * sqrt_phi0[None, :]
+            whitened_info = 0.5 * (whitened_info + whitened_info.T)
+            info_ratios, eigvecs = np.linalg.eigh(whitened_info)          # (n_coeff,), (n_coeff, n_coeff)
+            whitened_b0 = eigvecs.T @ (sqrt_phi0 * self.b0)               # (n_coeff,)
+
+            # r_i <= -error_ratio: the summary is broader than the reference prior by more
+            # than sampling scatter: the spread Cov[ahat_k] across noise samples exceeds the
+            # room phi0 - E[Sigma_k], which a louder reference spectrum enlarges
+            if info_ratios[0] <= -self.error_ratio:
                 raise ValueError(
-                    f"{self.name}: Sigma0^-1 - phi0^-1 has a negative eigenvalue "
-                    f"({lam[0]:.3e}, largest {lam[-1]:.3e}). The data constrain some "
-                    "combination of coefficients less than the reference prior phi0 does; "
-                    "choose a reference spectrum eta0 with more power.")
+                    f"{self.name}: the summary is broader than the reference prior phi0 along "
+                    f"{np.sum(info_ratios <= -self.error_ratio)} combination(s) of Fourier "
+                    f"coefficients, by a fraction up to {-info_ratios[0]:.2e} of the prior "
+                    f"precision (error_ratio = {self.error_ratio:.0e}). The spread of the "
+                    "conditional means ahat_k across noise samples exceeds what phi0 leaves room "
+                    "for: choose a reference spectrum eta0 with more power, or, if the step-1 "
+                    "chain is short, use more noise samples.")
 
-            # Directions with lam ~ 0 are combinations of coefficients the data do not
-            # constrain at all (e.g. low frequencies degenerate with the timing model in
-            # a pulsar shorter than T). They are dropped; b0 should have no component
-            # along them, and what component it has could shift the likelihood by up
-            # to ~ (b0 . u)^2 / (2 lam_cut).
-            cut = self.rtol * lam[-1]
-            keep = lam > cut
-            proj = U.T @ self.b0
-            dropped = 0.5 * np.sum(proj[~keep]**2) / cut
-            if dropped > 1e-3:
-                warnings.warn(f"{self.name}: dropping {np.sum(~keep)} unconstrained directions of "
-                              f"Sigma0^-1 - phi0^-1 along which b0 is not ~0 (log-likelihood "
-                              f"effect up to {dropped:.2e}).")
+            # -error_ratio < r_i <= -drop_ratio: marginally broader than the prior; clipped to
+            # r_i = 0 (dropped) with a warning
+            clipped = info_ratios <= -self.drop_ratio
+            if np.any(clipped):
+                warnings.warn(f"{self.name}: the summary is marginally broader than the reference "
+                              f"prior phi0 along {np.sum(clipped)} combination(s) of Fourier "
+                              f"coefficients (by a fraction up to {-info_ratios[0]:.2e} of the prior "
+                              "precision); treating them as unconstrained by the data and dropping them.")
 
-            lam, U, proj = lam[keep], U[:, keep], proj[keep]
-            F, y = np.sqrt(lam)[:, None] * U.T, proj / np.sqrt(lam)
+            # Every r_i above the roundoff level of the eigendecomposition is kept, however
+            # small: it is information the summary carries, reproduced exactly. The rest are
+            # combinations of coefficients the data do not constrain (e.g. low frequencies
+            # degenerate with the timing model, or ~1/yr with astrometry), where with sampled
+            # noise the scatter in Cov[ahat_k] gives r_i of either sign; they are dropped.
+            # b0 should have no component along them. In whitened units the prior precision
+            # is 1, so at the reference spectrum a component c_i = (V^T phi0^1/2 b0)_i shifts
+            # the log-likelihood by ~ c_i^2 / 2 (by ~ c_i^2 phi / (2 phi0) for step-2 spectra
+            # louder than the reference).
+            roundoff = len(info_ratios) * np.finfo(whitened_info.dtype).eps * max(1.0, info_ratios[-1])
+            kept = info_ratios > roundoff
+            dropped_logL = 0.5 * np.sum(whitened_b0[~kept]**2)
+            if dropped_logL > 1e-3:
+                warnings.warn(f"{self.name}: dropping {np.sum(~kept)} combination(s) of Fourier "
+                              f"coefficients unconstrained by the data, along which b0 is not ~0 "
+                              f"(log-likelihood effect ~{dropped_logL:.2e} at the reference spectrum).")
+
+            n_kept = int(np.sum(kept))
+            if n_kept == 0:
+                raise ValueError(f"{self.name}: the data constrain no combination of Fourier "
+                                 "coefficients beyond the reference prior (all data-to-prior "
+                                 "information ratios are ~0 or negative); the summary carries no "
+                                 "information, so leave the pulsar out of step 2.")
+
+            sqrt_ratios = np.sqrt(info_ratios[kept])                     # (n_kept,)
+            # F = R^1/2 V^T phi0^-1/2, so F^T F = M; y = R^-1/2 V^T phi0^1/2 b0, so F^T y = b0
+            design = sqrt_ratios[:, None] * eigvecs[:, kept].T / sqrt_phi0[None, :]   # (n_kept, n_coeff)
+            standin_data = whitened_b0[kept] / sqrt_ratios                            # (n_kept,)
 
             # Normalization. With N = s I, the stand-in's clogL is
-            #   -1/2 |y - F a|^2 - r/2 log s + log N(a | 0, phi),
-            # and we want -1/2 |y - F a|^2 - r/2 log s = log N(a | ahat0, Sigma0) - log N(a | 0, phi0)
+            #   -1/2 |y - F a|^2 - n_kept/2 log s + log N(a | 0, phi),
+            # and we want -1/2 |y - F a|^2 - n_kept/2 log s = log N(a | ahat0, Sigma0) - log N(a | 0, phi0)
             #   = -1/2 a^T TtNT a + a^T b0 - 1/2 ahat0^T b0 - 1/2 log|Sigma0| + 1/2 log|phi0|
             # (the 2 pi's cancel in the ratio). Matching the a-independent parts:
             logdet_Sigma0 = -2.0 * np.sum(np.log(np.diag(np.linalg.cholesky(self.Sigma0_inv))))
             const = (-0.5 * self.ahat0 @ self.b0 - 0.5 * logdet_Sigma0
-                     + 0.5 * np.sum(np.log(self.phi0)) + 0.5 * y @ y)
+                     + 0.5 * np.sum(np.log(self.phi0)) + 0.5 * standin_data @ standin_data)
             # NB: discovery's likelihoods omit factors of 2 pi; if they gain them, the
-            # stand-in's -r/2 log s becomes -r/2 log(2 pi s), so subtract log(2 pi) here
+            # stand-in's -n_kept/2 log s becomes -n_kept/2 log(2 pi s), so subtract log(2 pi) here
             # (test_standin_normalization and test_summaries_reproduce_time_domain_likelihood
             # will flag it).
-            log_s = -2.0 * const / len(y)
+            log_s = -2.0 * const / n_kept
 
             sqrt_s = np.exp(0.5 * log_s)
-            self.__dict__['_standin_cache'] = (sqrt_s * F, sqrt_s * y, np.exp(log_s))
+            self.__dict__['_standin_cache'] = (sqrt_s * design, sqrt_s * standin_data, np.exp(log_s))
         return self.__dict__['_standin_cache']
 
     @property
     def Fmat(self):
-        r"""Stand-in design matrix :math:`\mathbf F` (:math:`r\times n`), with
+        r"""Stand-in design matrix :math:`\mathbf F` (:math:`n_\text{kept}\times n_\text{coeff}`), with
         :math:`\mathbf F^\top\mathbf N^{-1}\mathbf F = \mathbf M` (``TtNT``)."""
         return self._standin[0]
 
     @property
     def residuals(self):
-        r"""Stand-in data :math:`\mathbf y` (length :math:`r`), with
+        r"""Stand-in data :math:`\mathbf y` (length :math:`n_\text{kept}`), with
         :math:`\mathbf F^\top\mathbf N^{-1}\mathbf y = \mathbf b_0` (``b0``)."""
         return self._standin[1]
 
@@ -889,15 +973,17 @@ def mixture_logL(summaries, commongp, K=None):
     return loglike
 
 
-def _mixture_terms(summaries, commongp, K=None):
+def _mixture_terms(summaries, commongp, K=None, random_draw=None):
     """Per pulsar and component, at the step-2 spectrum: log w_k + log L_k, with L_k component k's
     marginalized likelihood relative to the reference spectrum; the Cholesky factor of P_k; and P_k^-1 b_k
     (see mixture_logL and mixture_conditional)."""
+    if K is not None:
+        logger.warning("K is not none, so any mixture densities in `summaries` that was passed will be overwritten.")
     phi = commongp.Phi.getN
 
     comps = []
     for s in summaries:
-        q = s.density if (K is None and isinstance(s.density, GaussianMixture)) else s.mixture(K)
+        q = s.density if (K is None and isinstance(s.density, GaussianMixture)) else s.mixture(K, random_draw=random_draw)
 
         # components back in the coefficients a = ahat0 + L0 y: mean ahat0 + L0 mu_k,
         # covariance with Cholesky factor L0 L_k

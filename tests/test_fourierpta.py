@@ -12,6 +12,7 @@ The direct implementations follow S. Valtolina / A. Tresnjic's reference code
 (`log_fourier_likelihood`), which these were also checked against to ~1e-9.
 """
 
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -134,6 +135,101 @@ def test_standin_rank_deficient():
     assert len(s.residuals) == 3
     assert np.allclose(s.Fmat.T @ s.Fmat / s.noise, TtNT)
     assert np.allclose(s.Fmat.T @ s.residuals / s.noise, s.b0)
+
+
+# Stand-in in prior-whitened coordinates. Notation: n_coeff Fourier coefficients;
+# info_ratios are the data-to-prior information ratios r_i, the eigenvalues of
+# W = phi0^1/2 M phi0^1/2 with M = Sigma0^-1 - phi0^-1.
+
+def _summary_from_ratios(info_ratios, rng, phi0=None, whitened_b0=None):
+    """A summary with prescribed information ratios along random prior-whitened directions.
+    By default b0 has no component along directions with r_i <= 0 (as for real data)."""
+    info_ratios = np.asarray(info_ratios, dtype=float)
+    n_coeff = len(info_ratios)
+    phi0 = np.geomspace(1e-9, 1e-12, n_coeff) if phi0 is None else phi0    # wide dynamic range, like a red spectrum
+    sqrt_phi0 = np.sqrt(phi0)
+    eigvecs, _ = np.linalg.qr(rng.normal(size=(n_coeff, n_coeff)))
+    if whitened_b0 is None:
+        whitened_b0 = np.where(info_ratios > 0, rng.normal(size=n_coeff) * np.sqrt(np.abs(info_ratios)), 0.0)
+    info = (eigvecs * info_ratios) @ eigvecs.T / sqrt_phi0[:, None] / sqrt_phi0[None, :]
+    Sigma0_inv = info + np.diag(1 / phi0)
+    Sigma0_inv = 0.5 * (Sigma0_inv + Sigma0_inv.T)
+    b0 = (eigvecs @ whitened_b0) / sqrt_phi0
+    return fpta.FourierSummary(name='fake', pos=np.array([0.0, 0.0, 1.0]),
+                               f=np.repeat(np.arange(1, n_coeff // 2 + 1) / 10.0, 2), df=np.full(n_coeff, 0.1),
+                               ahat0=np.linalg.solve(Sigma0_inv, b0), Sigma0_inv=Sigma0_inv, phi0=phi0)
+
+
+def _standin_logL(design, standin_data, noise, phi):
+    """Marginalized likelihood of a stand-in pulsar with design F, data y and noise s I, by direct
+    linear algebra, in discovery's convention (no 2 pi)."""
+    precision = design.T @ design / noise + np.diag(1 / phi)
+    rhs = design.T @ standin_data / noise
+    return (-0.5 * standin_data @ standin_data / noise - 0.5 * len(standin_data) * np.log(noise)
+            + 0.5 * rhs @ np.linalg.solve(precision, rhs) - 0.5 * np.linalg.slogdet(precision)[1]
+            - 0.5 * np.sum(np.log(phi)))
+
+
+def test_standin_drops_noise_level_negative_ratio():
+    # with sampled noise, a direction the data do not constrain can come out slightly broader
+    # than the prior (r ~ -1e-8, as for J2214+3000): dropped silently, no error
+    s = _summary_from_ratios([-1e-8, 0.0, 3e-7, 0.5, 20.0, 1e4], np.random.default_rng(20))
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        assert len(s.residuals) == 4 and s.Fmat.shape == (4, 6)
+    # the kept directions, including the weakly constrained r = 3e-7, are reproduced exactly
+    sqrt_phi0 = np.sqrt(s.phi0)
+    info_ratios, eigvecs = np.linalg.eigh(sqrt_phi0[:, None] * s.TtNT * sqrt_phi0)
+    kept = eigvecs[:, 2:]
+    clipped_info = (kept * info_ratios[2:]) @ kept.T / sqrt_phi0[:, None] / sqrt_phi0[None, :]
+    assert np.allclose(s.Fmat.T @ s.Fmat / s.noise, clipped_info, rtol=0, atol=1e-10 * np.abs(clipped_info).max())
+    assert np.allclose(s.Fmat.T @ s.residuals / s.noise, s.b0, rtol=0, atol=1e-10 * np.abs(s.b0).max())
+
+
+def test_standin_warns_marginally_broader_than_prior():
+    s = _summary_from_ratios([-1e-3, 0.5, 20.0, 1e4], np.random.default_rng(21))
+    with pytest.warns(UserWarning, match='marginally broader'):
+        assert len(s.residuals) == 3
+
+
+def test_standin_error_when_broader_than_prior():
+    s = _summary_from_ratios([-0.05, 0.5, 20.0, 1e4], np.random.default_rng(22))
+    with pytest.raises(ValueError, match='broader than the reference prior.*more power'):
+        s.Fmat
+
+
+def test_standin_error_when_nothing_constrained():
+    s = _summary_from_ratios([-1e-6, 0.0, 0.0, 1e-20], np.random.default_rng(23))
+    with pytest.raises(ValueError, match='constrain no combination'):
+        s.Fmat
+
+
+def test_standin_warns_b0_along_dropped_direction():
+    s = _summary_from_ratios([0.0, 0.5, 20.0, 1e4], np.random.default_rng(24), whitened_b0=np.array([0.1, 0.3, 1.0, 50.0]))
+    with pytest.warns(UserWarning, match='b0 is not ~0'):
+        s.Fmat
+
+
+def test_standin_whitened_matches_unwhitened_construction():
+    # on a well-posed summary the whitened stand-in agrees with the unwhitened one
+    # (eigendecomposition of M itself) for the step-2 marginalized likelihood
+    rng = np.random.default_rng(25)
+    s = _summary_from_ratios([1e-3, 0.2, 3.0, 40.0, 500.0, 1e5], rng)
+    info, b0 = s.TtNT, s.b0
+    assert np.allclose(s.Fmat.T @ s.Fmat / s.noise, info, rtol=0, atol=1e-10 * np.abs(info).max())
+    assert np.allclose(s.Fmat.T @ s.residuals / s.noise, b0, rtol=0, atol=1e-10 * np.abs(b0).max())
+
+    eigvals, eigvecs = np.linalg.eigh(info)
+    old_design, old_data = np.sqrt(eigvals)[:, None] * eigvecs.T, (eigvecs.T @ b0) / np.sqrt(eigvals)
+    # same a-independent normalization as the whitened stand-in (it depends on F, y only through y^T y)
+    old_noise = s.noise * np.exp(-(old_data @ old_data - s.residuals @ s.residuals / s.noise) / len(old_data))
+    old_design, old_data = np.sqrt(old_noise) * old_design, np.sqrt(old_noise) * old_data
+    for scale in (0.01, 1.0, 30.0):
+        phi = scale * s.phi0 * np.exp(rng.normal(size=len(s.phi0)))
+        new = _standin_logL(s.Fmat, s.residuals, s.noise, phi)
+        old = _standin_logL(old_design, old_data, old_noise, phi)
+        assert np.isclose(new, old, rtol=1e-10, atol=1e-8)
+        assert np.isclose(new, _log_likelihood_ratio(s, phi), rtol=1e-10, atol=1e-8)
 
 
 def test_sampled_noise_law_of_total_covariance(psrs, T):
